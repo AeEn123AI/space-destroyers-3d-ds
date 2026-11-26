@@ -20,8 +20,10 @@
 
 #define TICK (1.0 / 30.0)
 #define DIST 300.0f
-#define TAP_SLOP 16.0f        /* stage units, about 8.5 touch screen pixels */
-#define TAP_MAX_S 0.4         /* longer touches are steering, not taps */
+/* tap-to-shoot (same rule as the 3DS/PC/Wii U port): a touch is a tap if it is released near the
+   press point or is short. Scratch used |d| < 10 and no time rule, far too strict for resistive jitter. */
+#define TAP_SLOP 40.0f        /* stage units, about 21 touch screen pixels */
+#define TAP_MAX_S 0.35        /* any touch shorter than this is a tap */
 /* no clone limit: the object list grows as needed (Scratch's 300 cap caused stars to stop spawning in hard mode) */
 #define UI_RESERVE 64         /* draw-list slots kept free for menus/HUD after world objects */
 #define DEG (3.14159265358979 / 180.0)
@@ -82,7 +84,7 @@ static struct {
     double seq_t; int seq_phase;
     /* misc scripts */
     int egg_phase, cheat_phase, cheat_on; int cheat_ticks;
-    double egg_t, tap_t; int tap_moved;
+    double egg_t, tap_t;
     int key1_phase, key1_was;
     double key1_t;
     float vol_stage, vol_thumb;
@@ -492,7 +494,7 @@ static void update_playing(double dt, float f, const GameInput *in) {
         G.old_mx = in->mouse_x; G.old_my = in->mouse_y;
         G.old_tx = G.target_x; G.old_ty = G.target_y;
         G.was_down = 2;               /* dragging */
-        G.tap_t = 0; G.tap_moved = 0;
+        G.tap_t = 0;
     }
     if (G.was_down == 2) {
         if (in->mouse_down) {
@@ -500,8 +502,8 @@ static void update_playing(double dt, float f, const GameInput *in) {
             G.target_x = G.old_tx + dx * 3;
             G.target_y = G.old_ty + dy * 3;
             G.tap_t += dt;
-            if (dx >= TAP_SLOP || dx <= -TAP_SLOP || dy >= TAP_SLOP || dy <= -TAP_SLOP) G.tap_moved = 1;
-        } else if (!G.tap_moved && G.tap_t <= TAP_MAX_S) {
+        } else if ((in->mouse_x - G.old_mx < TAP_SLOP && in->mouse_x - G.old_mx > -TAP_SLOP &&
+                    in->mouse_y - G.old_my < TAP_SLOP && in->mouse_y - G.old_my > -TAP_SLOP) || G.tap_t < TAP_MAX_S) {
             /* DS: a short touch with little movement is a shot; it must not steer the ship as well */
             G.shoot_flag = 1;
             G.target_x = G.old_tx; G.target_y = G.old_ty;

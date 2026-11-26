@@ -21,7 +21,7 @@ Closing the lid sleeps the DS: screens and sound off, a running game comes back 
 | A / B | Shoot (menus: A selects, B goes back) |
 | L / R | Slower / faster |
 | Start | Pause (title: play) |
-| Select | Quit to title |
+| Select | Nothing in game (quit from the pause screen); skips the game over screen |
 | X | Music on/off |
 | Touch: drag | Steer |
 | Touch: tap | Shoot |

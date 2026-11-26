@@ -288,7 +288,7 @@ static void draw_bottom(void) {
             break;
         case UM_PAUSED:
             ui_text_c(&font_big, "Game Paused", 128, 24, PAIR_YELLOW_BG);
-            ui_text_c(&font_pixel, "START to resume, SELECT to quit", 128, 54, PAIR_YELLOW_BG);
+            ui_text_c(&font_pixel, "START to resume", 128, 54, PAIR_YELLOW_BG);
             button_box(r_resume, "Resume");
             button_box(r_quit, "Quit to title");
             break;
@@ -444,7 +444,7 @@ int main(int argc, char **argv) {
 
     uint32_t last = vblanks;
     int nav_boot = 1;
-    int touch_was = 0, touch_btn = -1, touch_on_ui = 0, slider_drag = 0;
+    int touch_up_frames = 99, touch_was = 0, touch_btn = -1, touch_on_ui = 0, slider_drag = 0;
     int prev_tx = 0, prev_ty = 0, have_prev = 0, last_tx = 0, last_ty = 0;
 #ifdef STRESS
     int stress_peak = 0, stress_cnt = 0, stress_shown = 0, stress_late = 0, stress_frames = 0;
@@ -475,7 +475,11 @@ int main(int argc, char **argv) {
         scanKeys();
         u32 kd = keysDown(), kh = keysHeld();
         touchPosition tp; touchRead(&tp);
-        int touching = (kh & KEY_TOUCH) != 0;
+        /* debounce: the panel can drop out for a sample mid-touch, which read as release + new press.
+           Up to 2 missing frames are bridged; the release is reported on the 3rd frame without contact. */
+        if (kh & KEY_TOUCH) touch_up_frames = 0; else if (touch_up_frames < 99) touch_up_frames++;
+        int touch_raw = (kh & KEY_TOUCH) != 0;
+        int touching = touch_up_frames < 3;
         const GameView *v = game_view();
         GameInput in; memset(&in, 0, sizeof in);
         int on_title = v->state == GS_TITLE || v->state == GS_STARTING;
@@ -491,7 +495,8 @@ int main(int argc, char **argv) {
             in.egg_up_pressed = !!(kd & KEY_UP);
         }
         in.pause_pressed = !!(kd & KEY_START) && !on_title;
-        in.quit_pressed = !!(kd & KEY_SELECT);
+        /* SELECT does nothing in game (paused or not): it was too easy to hit instead of START */
+        in.quit_pressed = !!(kd & KEY_SELECT) && v->state != GS_PLAYING;
         in.back_pressed = !!(kd & KEY_B);
         in.music_key_pressed = !!(kd & KEY_X);
         in.nav_left = !!(kd & KEY_LEFT); in.nav_right = !!(kd & KEY_RIGHT);
@@ -503,11 +508,11 @@ int main(int argc, char **argv) {
         } else in.space = !!(kh & (KEY_A | KEY_B));
 
         /* touch: the resistive panel's last sample before the pen lifts is often off, so use the sample before it */
-        if (touching) {
+        if (touch_raw) {
             if (have_prev) { last_tx = prev_tx; last_ty = prev_ty; }
             else { last_tx = tp.px; last_ty = tp.py; }
             prev_tx = tp.px; prev_ty = tp.py; have_prev = 1;
-        } else have_prev = 0;
+        } else if (!touching) have_prev = 0;
         int tx = last_tx, ty = last_ty;
         if (touching && !touch_was) {
             touch_on_ui = 0; touch_btn = -1;
